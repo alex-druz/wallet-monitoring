@@ -1,0 +1,86 @@
+# wallet-monitoring
+
+Troubleshooting an iGaming wallet through its logs. The
+[wallet mock](https://github.com/alex-druz/igaming-wallet-mock) and a fake game provider run in Docker and
+write JSON logs; **Grafana Alloy** collects them, **Loki** stores them, **Grafana** searches and shows them.
+All on one laptop with one command.
+
+![Docker](https://img.shields.io/badge/Docker_Compose-2496ED?logo=docker&logoColor=white)
+![Grafana](https://img.shields.io/badge/Grafana-F46800?logo=grafana&logoColor=white)
+![Loki](https://img.shields.io/badge/Loki-F46800?logo=grafana&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
+
+## How it fits together
+
+```
+provider ──signed requests──▶ wallet          both write one JSON log line per call
+                                │
+alloy ── reads the containers' logs ──▶ loki ◀── grafana  http://localhost:3000
+```
+
+| Service | What it does |
+|---|---|
+| `wallet` | The wallet mock, built from its GitHub repo; JSON logs and a health check |
+| `provider` | Plays rounds forever, like a game provider; some go wrong on purpose (see below) |
+| `alloy` | Finds the `wallet` and `provider` containers, reads their logs, sends them to Loki |
+| `loki` | Stores the logs and answers queries in LogQL |
+| `grafana` | Log search (Explore) and dashboards; Loki is connected on start |
+
+## What goes wrong on purpose
+
+The provider mixes problems into normal traffic, the way they show up in production:
+
+| Scenario | How often | What happens |
+|---|---|---|
+| `normal` | 78% | bet, sometimes a win |
+| `retry` | 5% | the same bet sent twice: the wallet must not charge twice |
+| `no_funds` | 4% | a bet bigger than the balance: error 1 |
+| `slow` | 4% | the wallet answers after 2 s |
+| `timeout` | 3% | the wallet answers after 6 s, the provider gives up after 5 s and refunds the bet |
+| `wallet_500` | 2% | the wallet fails with HTTP 500, the provider retries the bet |
+| `bad_signature` | 2% | the provider signs with an old secret: HTTP 401 |
+| `win_no_bet` | 2% | a win for a round the wallet never saw: error 5 |
+
+Both sides log every call, so one `transactionId` can be followed on both sides: what the provider sent and
+saw, and what the wallet actually did.
+
+## Run it
+
+Needs Docker (Docker Desktop on a Mac).
+
+```bash
+docker compose up -d --build
+```
+
+Open Grafana at http://localhost:3000 → **Explore** → data source **Loki**, and try the queries below.
+Stop everything with `docker compose down`.
+
+If port 8080 is already busy, start with another one: `WALLET_PORT=8081 docker compose up -d --build`.
+
+## First queries (LogQL)
+
+| Question | Query |
+|---|---|
+| Everything the wallet logged | `{service="wallet"}` |
+| Only errors of the wallet | `{service="wallet", level="error"}` |
+| Calls where the provider gave up waiting | `{service="provider"} \| json \| outcome="timeout"` |
+| One transaction on both sides | `{service=~"wallet\|provider"} \|= "round-...-bet"` |
+| Slow wallet answers (over 1 s) | `{service="wallet"} \| json \| durationMs > 1000` |
+| Errors per minute, by service | `sum by (service) (count_over_time({level="error"}[1m]))` |
+
+`level` and `service` are **labels**: Loki finds them fast. Everything else (`playerId`, `roundId`,
+`durationMs`, ...) stays inside the JSON line and is read with `| json` at query time. Labels with many
+different values, like `playerId`, would make Loki slow.
+
+## Roadmap
+
+- [x] Wallet, provider, Alloy, Loki and Grafana in Docker Compose
+- [ ] Grafana dashboard: requests, errors, timeouts, slow answers
+- [ ] Incident write-ups: symptom → query → cause → action
+- [ ] The same queries in AWS CloudWatch Logs Insights
+- [ ] CI: start the stack and check the logs arrive in Loki
+
+## Note
+
+All players, secrets and traffic are test data. This is a learning project and is not based on any
+company's real systems.

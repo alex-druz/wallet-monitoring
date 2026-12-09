@@ -1,0 +1,59 @@
+# The whole monitoring setup on one laptop:
+#
+#   provider ──requests──▶ wallet          both write JSON logs to stdout
+#                             │
+#   alloy  ── reads the containers' logs ──▶ loki  ◀── grafana (http://localhost:3000)
+#
+# Start: docker compose up -d --build     Stop: docker compose down
+
+services:
+  # The wallet mock, built straight from its GitHub repo (the Dockerfile there)
+  wallet:
+    build: https://github.com/alex-druz/igaming-wallet-mock.git#main
+    ports:
+      - "${WALLET_PORT:-8080}:8080"   # change with WALLET_PORT=8081 if 8080 is busy
+
+  # Plays rounds against the wallet like a game provider, with errors and timeouts mixed in
+  provider:
+    image: python:3.13-slim
+    volumes:
+      - ./provider:/app:ro
+    command: ["python", "/app/provider.py"]
+    environment:
+      WALLET_URL: http://wallet:8080   # inside compose, services find each other by name
+      PYTHONUNBUFFERED: "1"
+    depends_on:
+      wallet:
+        condition: service_healthy     # wait for the wallet's HEALTHCHECK
+
+  # Stores the logs and answers LogQL queries
+  loki:
+    image: grafana/loki:3.7.11
+    ports:
+      - "3100:3100"
+
+  # Collects the logs of the wallet and provider containers and sends them to Loki
+  alloy:
+    image: grafana/alloy:v1.22.0
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro   # to read other containers' logs
+    command: ["run", "/etc/alloy/config.alloy", "--server.http.listen-addr=0.0.0.0:12345"]
+    ports:
+      - "12345:12345"   # Alloy's own UI: what it collects and where it sends
+    depends_on:
+      - loki
+
+  # Dashboards and log search. Local only: no login, everyone is admin.
+  grafana:
+    image: grafana/grafana:13.4.0
+    ports:
+      - "3000:3000"
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - loki
