@@ -1,0 +1,10 @@
+# Grafana loads every dashboard JSON from /var/lib/grafana/dashboards on start
+apiVersion: 1
+
+providers:
+  - name: wallet
+    folder: Wallet
+    type: file
+    allowUiUpdates: true   # panels can be changed in the UI to try things; the file stays the source
+    options:
+      path: /var/lib/grafana/dashboards

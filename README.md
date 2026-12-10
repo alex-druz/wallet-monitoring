@@ -52,10 +52,27 @@ Needs Docker (Docker Desktop on a Mac).
 docker compose up -d --build
 ```
 
-Open Grafana at http://localhost:3000 → **Explore** → data source **Loki**, and try the queries below.
-Stop everything with `docker compose down`.
+Open Grafana at http://localhost:3000: the **Wallet overview** dashboard opens first. For your own searches
+go to **Explore** → data source **Loki** and try the queries below. Stop everything with `docker compose down`.
 
 If port 8080 is already busy, start with another one: `WALLET_PORT=8081 docker compose up -d --build`.
+
+## The dashboard
+
+[`grafana/dashboards/wallet-overview.json`](grafana/dashboards/wallet-overview.json) is loaded on start, so it
+is the same on every machine. Every panel is a LogQL query over the logs, there are no separate metrics.
+
+| Panel | What it answers |
+|---|---|
+| Wallet requests, Errors, Provider timeouts, Slowest answer | Is anything wrong right now? |
+| Wallet requests by result | When did errors start, and how many compared to normal traffic? |
+| Business errors and rejected requests | Why the wallet said no: no funds, unknown round, bad signature |
+| Wallet answer time by endpoint | Which endpoint is slow: 2 s = slow answer, 6 s = the provider already gave up |
+| Provider view: calls by outcome | The same traffic as the game provider saw it |
+| Latest errors on both sides | The lines behind the numbers: copy a `transactionId` and follow it in Explore |
+
+A panel can be changed in the browser to try something out; the file in the repo stays the source.
+To keep a change, export the dashboard as JSON (**Share → Export**) and replace the file.
 
 ## First queries (LogQL)
 
@@ -75,7 +92,7 @@ different values, like `playerId`, would make Loki slow.
 ## Roadmap
 
 - [x] Wallet, provider, Alloy, Loki and Grafana in Docker Compose
-- [ ] Grafana dashboard: requests, errors, timeouts, slow answers
+- [x] Grafana dashboard: requests, errors, timeouts, slow answers
 - [ ] Incident write-ups: symptom → query → cause → action
 - [ ] The same queries in AWS CloudWatch Logs Insights
 - [ ] CI: start the stack and check the logs arrive in Loki
