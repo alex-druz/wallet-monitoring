@@ -89,11 +89,19 @@ To keep a change, export the dashboard as JSON (**Share → Export**) and replac
 `durationMs`, ...) stays inside the JSON line and is read with `| json` at query time. Labels with many
 different values, like `playerId`, would make Loki slow.
 
+## Incidents
+
+Real cases from this setup, taken apart the way support does it: symptom → query → cause → action.
+
+| # | Incident | What it teaches |
+|---|---|---|
+| 01 | [The provider timed out, but the bet was taken](incidents/01-bet-taken-after-provider-timeout.md) | follow one `transactionId` on both sides; why a timeout needs a refund or a retry |
+
 ## Roadmap
 
 - [x] Wallet, provider, Alloy, Loki and Grafana in Docker Compose
 - [x] Grafana dashboard: requests, errors, timeouts, slow answers
-- [ ] Incident write-ups: symptom → query → cause → action
+- [ ] Incident write-ups: symptom → query → cause → action (1 so far)
 - [ ] The same queries in AWS CloudWatch Logs Insights
 - [ ] CI: start the stack and check the logs arrive in Loki
 
