@@ -5,6 +5,7 @@ Troubleshooting an iGaming wallet through its logs. The
 write JSON logs; **Grafana Alloy** collects them, **Loki** stores them, **Grafana** searches and shows them.
 All on one laptop with one command.
 
+[![stack](https://github.com/alex-druz/wallet-monitoring/actions/workflows/stack.yml/badge.svg)](https://github.com/alex-druz/wallet-monitoring/actions/workflows/stack.yml)
 ![Docker](https://img.shields.io/badge/Docker_Compose-2496ED?logo=docker&logoColor=white)
 ![Grafana](https://img.shields.io/badge/Grafana-F46800?logo=grafana&logoColor=white)
 ![Loki](https://img.shields.io/badge/Loki-F46800?logo=grafana&logoColor=white)
@@ -97,14 +98,38 @@ Real cases from this setup, taken apart the way support does it: symptom → que
 |---|---|---|
 | 01 | [The provider timed out, but the bet was taken](incidents/01-bet-taken-after-provider-timeout.md) | follow one `transactionId` on both sides; why a timeout needs a refund or a retry |
 | 02 | [The wallet answered HTTP 500, the provider retried the bet](incidents/02-wallet-500-and-retry.md) | prove a retry charged once; log order is not always event order |
+| 03 | [The secret was changed on one side, every request failed](incidents/03-secret-rotated-on-one-side.md) | find when an outage started and why; a restart can leave a bet unfinished |
+| 04 | [A win for a round the wallet never saw](incidents/04-win-without-bet.md) | business errors are not red but still hurt players; what to ask the provider |
+
+The same searches for AWS: [CloudWatch Logs Insights queries](cloudwatch/README.md).
+
+## Break it yourself
+
+The provider breaks a few rounds on its own. For a real outage, restart it with another signing secret, the
+way it happens when one side rotates the secret and the other does not:
+
+```bash
+PROVIDER_SECRET=rotated-secret docker compose up -d provider   # every request now fails with 401
+docker compose up -d provider                                    # back to the right secret
+```
+
+Watch "Wallet requests by result" turn orange, then follow [incident 03](incidents/03-secret-rotated-on-one-side.md).
+
+## CI
+
+On every push and pull request [GitHub Actions](.github/workflows/stack.yml) checks the dashboard JSON, starts
+the whole stack and runs [`scripts/check-stack.sh`](scripts/check-stack.sh): the wallet answers, logs of both
+services reach Loki as JSON, and Grafana has the dashboard. The same script works locally after
+`docker compose up -d`.
 
 ## Roadmap
 
 - [x] Wallet, provider, Alloy, Loki and Grafana in Docker Compose
 - [x] Grafana dashboard: requests, errors, timeouts, slow answers
-- [ ] Incident write-ups: symptom → query → cause → action (2 so far)
-- [ ] The same queries in AWS CloudWatch Logs Insights
-- [ ] CI: start the stack and check the logs arrive in Loki
+- [x] Incident write-ups: symptom → query → cause → action (4)
+- [x] The same queries in AWS CloudWatch Logs Insights
+- [x] CI: start the stack and check the logs arrive in Loki
+- [ ] Alerts in Grafana: timeouts, share of 401s, errors per minute
 
 ## Note
 
