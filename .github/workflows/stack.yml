@@ -1,0 +1,38 @@
+name: stack
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  stack:
+    name: Start the stack, check the logs reach Loki
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      # The dashboard is JSON: a broken file would only show up as a missing dashboard
+      - name: Check the dashboard file is valid JSON
+        run: python3 -m json.tool grafana/dashboards/wallet-overview.json > /dev/null
+
+      - name: Check the compose file
+        run: docker compose config --quiet
+
+      # Builds the wallet from its GitHub repo, starts all five services
+      - name: Start the stack
+        run: docker compose up -d --build --wait --wait-timeout 180
+
+      - name: Check wallet, Loki, provider logs and the dashboard
+        run: ./scripts/check-stack.sh
+
+      # Shown in the run even when the check passed, to see what the services said
+      - name: Service logs
+        if: always()
+        run: docker compose logs --tail 30
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down
