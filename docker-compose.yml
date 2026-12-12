@@ -21,6 +21,9 @@ services:
     command: ["python", "/app/provider.py"]
     environment:
       WALLET_URL: http://wallet:8080   # inside compose, services find each other by name
+      # The shared signing secret. Start with PROVIDER_SECRET=something-else to break every request
+      # (what happens when one side rotates the secret and the other does not)
+      WALLET_SECRET: ${PROVIDER_SECRET:-test-secret}
       PYTHONUNBUFFERED: "1"
     depends_on:
       wallet:
