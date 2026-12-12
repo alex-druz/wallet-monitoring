@@ -96,12 +96,13 @@ Real cases from this setup, taken apart the way support does it: symptom → que
 | # | Incident | What it teaches |
 |---|---|---|
 | 01 | [The provider timed out, but the bet was taken](incidents/01-bet-taken-after-provider-timeout.md) | follow one `transactionId` on both sides; why a timeout needs a refund or a retry |
+| 02 | [The wallet answered HTTP 500, the provider retried the bet](incidents/02-wallet-500-and-retry.md) | prove a retry charged once; log order is not always event order |
 
 ## Roadmap
 
 - [x] Wallet, provider, Alloy, Loki and Grafana in Docker Compose
 - [x] Grafana dashboard: requests, errors, timeouts, slow answers
-- [ ] Incident write-ups: symptom → query → cause → action (1 so far)
+- [ ] Incident write-ups: symptom → query → cause → action (2 so far)
 - [ ] The same queries in AWS CloudWatch Logs Insights
 - [ ] CI: start the stack and check the logs arrive in Loki
 
