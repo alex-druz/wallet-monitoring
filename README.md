@@ -130,6 +130,7 @@ services reach Loki as JSON, and Grafana has the dashboard. The same script work
 - [x] The same queries in AWS CloudWatch Logs Insights
 - [x] CI: start the stack and check the logs arrive in Loki
 - [ ] Alerts in Grafana: timeouts, share of 401s, errors per minute
+- [ ] Network incidents: the wallet's host name doesn't resolve (DNS); connection refused vs connection timeout (TCP)
 
 ## Note
 
