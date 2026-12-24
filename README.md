@@ -56,6 +56,9 @@ docker compose up -d --build
 Open Grafana at http://localhost:3000: the **Wallet overview** dashboard opens first. For your own searches
 go to **Explore** → data source **Loki** and try the queries below. Stop everything with `docker compose down`.
 
+Grafana has no login in this setup, so all ports are open only on your own computer (`127.0.0.1`), not on the
+network.
+
 If port 8080 is already busy, start with another one: `WALLET_PORT=8081 docker compose up -d --build`.
 
 ## The dashboard
