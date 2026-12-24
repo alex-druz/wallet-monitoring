@@ -5,13 +5,15 @@
 #   alloy  ── reads the containers' logs ──▶ loki  ◀── grafana (http://localhost:3000)
 #
 # Start: docker compose up -d --build     Stop: docker compose down
+#
+# Ports are open on 127.0.0.1 only: Grafana has no login here, so nobody else on the network can reach it.
 
 services:
   # The wallet mock, built straight from its GitHub repo (the Dockerfile there)
   wallet:
     build: https://github.com/alex-druz/igaming-wallet-mock.git#main
     ports:
-      - "${WALLET_PORT:-8080}:8080"   # change with WALLET_PORT=8081 if 8080 is busy
+      - "127.0.0.1:${WALLET_PORT:-8080}:8080"   # change with WALLET_PORT=8081 if 8080 is busy
 
   # Plays rounds against the wallet like a game provider, with errors and timeouts mixed in
   provider:
@@ -33,7 +35,7 @@ services:
   loki:
     image: grafana/loki:3.7.11
     ports:
-      - "3100:3100"
+      - "127.0.0.1:3100:3100"
 
   # Collects the logs of the wallet and provider containers and sends them to Loki
   alloy:
@@ -43,7 +45,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro   # to read other containers' logs
     command: ["run", "/etc/alloy/config.alloy", "--server.http.listen-addr=0.0.0.0:12345"]
     ports:
-      - "12345:12345"   # Alloy's own UI: what it collects and where it sends
+      - "127.0.0.1:12345:12345"   # Alloy's own UI: what it collects and where it sends
     depends_on:
       - loki
 
@@ -52,7 +54,7 @@ services:
   grafana:
     image: grafana/grafana:13.4.0
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
